@@ -1,0 +1,53 @@
+-- Launcher: run several remote scripts more safely
+local task = task
+local HttpGet = function(url)
+    return game:HttpGet(url)
+end
+
+local scripts = {
+    { name = "Pantry",  url = "https://raw.githubusercontent.com/sdasdsadasdasdas96-wq/PVB/refs/heads/main/Pantry" },
+    { name = "Seeds",     url = "https://raw.githubusercontent.com/sdasdsadasdasdas96-wq/PVB/refs/heads/main/Seeds" },
+    { name = "Gears",     url = "https://raw.githubusercontent.com/sdasdsadasdasdas96-wq/PVB/refs/heads/main/Gears" },
+    { name = "AntiAfk",   url = "https://raw.githubusercontent.com/hassanxzayn-lua/Anti-afk/main/antiafkbyhassanxzyn" },
+    { name = "Reset",   url = "https://raw.githubusercontent.com/sdasdsadasdasdas96-wq/PVB/refs/heads/main/Reset" },
+    { name = "Tp",   url = "https://raw.githubusercontent.com/sdasdsadasdasdas96-wq/PVB/refs/heads/main/AutoTp" },
+    { name = "Shovel",   url = "https://raw.githubusercontent.com/sdasdsadasdasdas96-wq/PVB/refs/heads/main/Shovel" },
+}
+
+-- small stagger between starts (adjust to 0.2-0.5 if you want safer)
+local stagger = 0.15
+
+for i, s in ipairs(scripts) do
+    task.spawn(function()
+        if _G and _G[s.name .. "Loaded"] then
+            warn(s.name .. " already marked loaded; skipping")
+            return
+        end
+
+        local ok, err = pcall(function()
+            -- fetch source (pcall because HttpGet or loadstring can error)
+            local src = HttpGet(s.url)
+            assert(src and #src > 0, "empty source from URL")
+            local fn, loadErr = loadstring(src)
+            assert(fn, "loadstring failed: " .. tostring(loadErr))
+            -- mark loaded before running to help scripts that check flags
+            if _G then _G[s.name .. "Loaded"] = true end
+            -- run in pcall too (so runtime errors don't bubble)
+            local ran, runErr = pcall(fn)
+            if not ran then
+                error("runtime error in " .. s.name .. ": " .. tostring(runErr))
+            end
+        end)
+
+        if not ok then
+            warn("Failed to start " .. s.name .. ": " .. tostring(err))
+            -- clear flag on failure so you can retry
+            if _G then _G[s.name .. "Loaded"] = nil end
+        else
+            print(s.name .. " started successfully")
+        end
+    end)
+
+    -- small delay between spawns to reduce race conditions
+    task.wait(stagger)
+end
